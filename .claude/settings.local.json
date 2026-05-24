@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(Get-Command node -ErrorAction SilentlyContinue)",
+      "PowerShell(Get-Command npm -ErrorAction SilentlyContinue)",
+      "PowerShell(Get-Command pnpm -ErrorAction SilentlyContinue)",
+      "PowerShell(Get-Command yarn -ErrorAction SilentlyContinue)",
+      "PowerShell(Get-ChildItem e:\\\\github\\\\web-\\\\minimax-demo -Recurse -File | Where-Object { $_.FullName -notmatch 'node_modules' } | ForEach-Object { $_.FullName.Replace\\('e:\\\\github\\\\web-\\\\minimax-demo\\\\', ''\\) })"
+    ]
+  }
+}
