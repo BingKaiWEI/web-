@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>多Agent智能根因分析引擎 | 分布式系统 · 长链推理演示</title>
+    <!-- Google Fonts & Font Awesome -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: radial-gradient(circle at 10% 20%, #0A0F1E, #03060C);
+            font-family: 'Inter', sans-serif;
+            color: #EFF3FC;
+            line-height: 1.5;
+            padding: 2rem 1.5rem;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* 头部 & 指标卡片 */
+        .header {
+            margin-bottom: 2.5rem;
+        }
+
+        .header h1 {
+            font-size: 2.2rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #FFFFFF, #7AA9FF, #4F7DF3);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            letter-spacing: -0.3px;
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .badge {
+            background: rgba(79, 125, 243, 0.2);
+            border: 1px solid rgba(79, 125, 243, 0.5);
+            border-radius: 40px;
+            padding: 0.3rem 0.9rem;
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: #A0C0FF;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 1.2rem;
+            margin-top: 1.5rem;
+        }
+
+        .metric-card {
+            background: rgba(12, 20, 35, 0.7);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(58, 88, 148, 0.4);
+            border-radius: 28px;
+            padding: 1.2rem 1.4rem;
+            transition: all 0.2s;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+        }
+
+        .metric-title {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 500;
+            color: #8CA3CF;
+            margin-bottom: 0.5rem;
+        }
+
+        .metric-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: white;
+            word-break: break-word;
+        }
+
+        .metric-unit {
+            font-size: 1rem;
+            font-weight: 400;
+            color: #86A0D0;
+        }
+
+        /* 双列布局 */
+        .dashboard {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.8rem;
+            margin-bottom: 2rem;
+        }
+
+        .agents-panel {
+            flex: 1.2;
+            min-width: 280px;
+            background: rgba(8, 14, 26, 0.6);
+            backdrop-filter: blur(4px);
+            border-radius: 2rem;
+            border: 1px solid rgba(71, 103, 173, 0.3);
+            padding: 1.4rem;
+        }
+
+        .reasoning-panel {
+            flex: 1.8;
+            min-width: 320px;
+            background: rgba(8, 14, 26, 0.6);
+            backdrop-filter: blur(4px);
+            border-radius: 2rem;
+            border: 1px solid rgba(71, 103, 173, 0.3);
+            padding: 1.4rem;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 1.2rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-left: 4px solid #4F7DF3;
+            padding-left: 0.9rem;
+        }
+
+        /* Agent卡片流 */
+        .agent-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .agent-card {
+            background: #0F172F;
+            border-radius: 1.2rem;
+            padding: 0.9rem 1rem;
+            transition: all 0.2s;
+            border-left: 3px solid #2E3D6E;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+        }
+
+        .agent-card.active {
+            border-left-color: #4F7DF3;
+            background: #131D3A;
+            box-shadow: 0 0 10px rgba(79, 125, 243, 0.2);
+        }
+
+        .agent-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+
+        .agent-name {
+            font-weight: 700;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .agent-status {
+            font-size: 0.7rem;
+            background: #1E2A48;
+            padding: 0.2rem 0.6rem;
+            border-radius: 20px;
+            color: #B8D0FF;
+        }
+
+        .agent-status.done {
+            background: #1F5436;
+            color: #A5F0C3;
+        }
+
+        .agent-status.working {
+            background: #4F7DF3;
+            color: white;
+            animation: pulse 1s infinite;
+        }
+
+        .agent-status.fail {
+            background: #A03E3E;
+            color: #FFC9C9;
+        }
+
+        .agent-detail {
+            font-size: 0.75rem;
+            color: #9AAED9;
+            margin-top: 6px;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.7; }
+            100% { opacity: 1; }
+        }
+
+        /* 推理步骤日志 */
+        .steps-container {
+            flex: 1;
+            overflow-y: auto;
+            max-height: 420px;
+            background: #060B16;
+            border-radius: 1rem;
+            padding: 0.8rem;
+            margin-top: 0.5rem;
+        }
+
+        .step-item {
+            font-size: 0.8rem;
+            padding: 0.6rem 0.8rem;
+            border-bottom: 1px solid #1F2A44;
+            font-family: 'JetBrains Mono', monospace;
+            color: #C7DEFC;
+            display: flex;
+            gap: 12px;
+        }
+
+        .step-num {
+            font-weight: 600;
+            color: #6F9EFF;
+            min-width: 32px;
+        }
+
+        .step-text {
+            flex: 1;
+        }
+
+        .final-result {
+            margin-top: 1rem;
+            background: #07102A;
+            border-radius: 1rem;
+            padding: 1rem;
+            border: 1px solid #2E4A7A;
+        }
+
+        .btn {
+            background: linear-gradient(95deg, #2C5FEE, #4F7DF3);
+            border: none;
+            padding: 0.8rem 1.6rem;
+            border-radius: 40px;
+            font-weight: 600;
+            color: white;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 4px 12px rgba(47, 91, 234, 0.3);
+            margin-top: 1rem;
+            width: 100%;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            background: linear-gradient(95deg, #3C6AF5, #618DFF);
+        }
+
+        .token-badge {
+            background: #00000030;
+            border-radius: 24px;
+            font-size: 0.7rem;
+            padding: 0.2rem 0.7rem;
+            font-weight: 500;
+        }
+
+        hr {
+            border-color: #203156;
+            margin: 0.5rem 0;
+        }
+        i {
+            color: #7BA2FF;
+        }
+        .footer-note {
+            font-size: 0.7rem;
+            text-align: center;
+            margin-top: 2rem;
+            color: #5F78A3;
+        }
+        @media (max-width: 780px) {
+            body { padding: 1rem; }
+            .metric-value { font-size: 1.4rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+            <h1>
+                <i class="fas fa-brain"></i> 
+                多Agent根因分析引擎
+                <span class="badge">· 长链推理 · 自主协作 · 反思闭环</span>
+            </h1>
+            <div class="token-badge"><i class="fas fa-charging-station"></i> 生产日耗 ≈ 60亿 Token</div>
+        </div>
+        <div class="metrics-grid">
+            <div class="metric-card"><div class="metric-title">🚀 MTTR 降低</div><div class="metric-value">87% <span class="metric-unit">(130min → 17min)</span></div></div>
+            <div class="metric-card"><div class="metric-title">🔍 自动修复率</div><div class="metric-value">76%<span class="metric-unit"> 间歇性故障</span></div></div>
+            <div class="metric-card"><div class="metric-title">🧠 长链推理步数</div><div class="metric-value">16+ <span class="metric-unit">因果回溯</span></div></div>
+            <div class="metric-card"><div class="metric-title">💸 月度节省人天</div><div class="metric-value">~98天 <span class="metric-unit">工程师成本</span></div></div>
+        </div>
+    </div>
+
+    <div class="dashboard">
+        <!-- 左侧 多Agent协作区 -->
+        <div class="agents-panel">
+            <div class="panel-title"><i class="fas fa-users"></i> Agent 协作集群</div>
+            <div class="agent-list" id="agentList">
+                <div class="agent-card" id="agent-capture">
+                    <div class="agent-header"><div class="agent-name"><i class="fas fa-cloud-upload-alt"></i> 异常捕获 Agent</div><span class="agent-status" id="status-capture">待机</span></div>
+                    <div class="agent-detail">实时消费Kafka · 日志降噪 · 异常聚类</div>
+                </div>
+                <div class="agent-card" id="agent-reasoning">
+                    <div class="agent-header"><div class="agent-name"><i class="fas fa-project-diagram"></i> 长链推理 Agent (核心)</div><span class="agent-status" id="status-reasoning">待机</span></div>
+                    <div class="agent-detail">128K上下文 · 15+步因果回溯 · 动态假设链</div>
+                </div>
+                <div class="agent-card" id="agent-localize">
+                    <div class="agent-header"><div class="agent-name"><i class="fas fa-code-branch"></i> 代码定位 Agent</div><span class="agent-status" id="status-localize">待机</span></div>
+                    <div class="agent-detail">扫描Git仓库 · 可疑函数签名 · 调用图映射</div>
+                </div>
+                <div class="agent-card" id="agent-fixgen">
+                    <div class="agent-header"><div class="agent-name"><i class="fas fa-wrench"></i> 修复生成 Agent</div><span class="agent-status" id="status-fixgen">待机</span></div>
+                    <div class="agent-detail">生成Patch/配置 · 基于历史PR模式</div>
+                </div>
+                <div class="agent-card" id="agent-sandbox">
+                    <div class="agent-header"><div class="agent-name"><i class="fas fa-flask"></i> 沙盒测试 Agent</div><span class="agent-status" id="status-sandbox">待机</span></div>
+                    <div class="agent-detail">压力模拟 · 单元测试 · 回归验证</div>
+                </div>
+                <div class="agent-card" id="agent-reflex" style="border-left-color: #B76EFF;">
+                    <div class="agent-header"><div class="agent-name"><i class="fas fa-redo-alt"></i> 反思-重试控制器</div><span class="agent-status" id="status-reflex">待机</span></div>
+                    <div class="agent-detail">失败反馈 → 调整因果假设 → 二次推理闭环</div>
+                </div>
+            </div>
+            <button class="btn" id="startBtn"><i class="fas fa-play"></i> 启动智能根因分析 (模拟生产故障)</button>
+        </div>
+
+        <!-- 右侧 长链推理 + 结果展示 -->
+        <div class="reasoning-panel">
+            <div class="panel-title"><i class="fas fa-link"></i> 长链因果推理 (15+步动态回溯)</div>
+            <div class="steps-container" id="stepsContainer">
+                <div class="step-item"><span class="step-num">⚡</span><span class="step-text">点击「启动分析」模拟实时故障推理，展示多Agent协作与反思闭环</span></div>
+            </div>
+            <div class="final-result" id="finalResult">
+                <i class="fas fa-info-circle"></i> 待分析... 将展示最终根因与自动修复PR摘要
+            </div>
+        </div>
+    </div>
+    <div class="footer-note">
+        ⚙️ 生产级方案：每日处理超60亿Token，基于DeepSeek系列 + OpenClaw编排，已落地30+微服务集群 | 模拟包含首次推理(12步) + 反思增强推理(4步) ≥16步因果回溯，沙盒失败触发二次修复闭环
+    </div>
+</div>
+
+<script>
+    // ---------- 模拟数据集 ----------
+    // 长链推理第一阶段步骤 (12步)
+    const firstPhaseSteps = [
+        "📡 入口异常: 订单服务 /api/order/create 返回 HTTP 500，成功率骤降28%",
+        "🔍 分析调用链: 订单服务 → 库存服务 → 支付网关 → MySQL 数据库",
+        "⏱️ 检测到线程池活跃线程数飙升至 240/200 (超出阈值)",
+        "📊 慢查询日志: SELECT * FROM order_items WHERE order_id = ? 平均耗时 4.2秒",
+        "🧩 该查询未命中索引，扫描行数达 980k rows",
+        "📈 数据库CPU 从 35% 瞬间冲高到 98%",
+        "🔄 连接池泄漏: 因慢SQL阻塞导致连接无法释放，积压请求超时",
+        "🔁 追踪代码变更: 最近一次迭代中 order_items 表新增字段 status，但未创建复合索引",
+        "📍 定位到仓库 service/order/OrderQueryService.java 第 147 行: findByOrderIdRaw()",
+        "📂 该函数动态拼接SQL，无索引优化，触发全表扫描",
+        "🧬 并发场景下，大量请求竞争行锁，造成雪崩效应",
+        "🎯 初步根因假设: 数据库索引缺失 + 代码层未防页级查询 → 级联故障"
+    ];
+
+    // 反思阶段追加步骤 (4步 额外推理修正)
+    const reflexSteps = [
+        "🔄 [反思] 沙盒反馈修复无效: 仅添加单列索引未解决 order_id + status 联合查询",
+        "📐 长链推理Agent重新分析: 业务侧存在 status 过滤条件，需联合索引 (order_id, status)",
+        "🔧 修正根因: 缺失复合索引 (order_id, status) 且 MyBatis 查询映射存在N+1隐患",
+        "✅ 新假设验证: 联合索引将扫描行数降至 12行, 并消除回表开销 → 定位最终真因"
+    ];
+
+    // 最终根因结果文本
+    const finalRootCause = `🎯 【最终根因】order_items 表缺失 (order_id, status) 复合索引，同时 OrderQueryService 中使用了无限制全表扫描 + 高并发下连接池枯竭。经二次推理验证，修复方案增加联合索引并改写分页查询。`;
+    const finalFixPR = `📦 自动生成PR: feature/fix-order-timeout\n- 增加索引: CREATE INDEX idx_order_status ON order_items(order_id, status);\n- 优化查询: 增加分页限制 & 缓存预热\n- 沙盒压力测试通过 (TPS恢复至 8500, P99延迟 42ms)\n✅ 已自动创建 PR #2287，请求合并至主干。`;
+
+    // DOM元素
+    const startBtn = document.getElementById('startBtn');
+    const stepsContainer = document.getElementById('stepsContainer');
+    const finalResultDiv = document.getElementById('finalResult');
+
+    // Agent状态span
+    const statusCapture = document.getElementById('status-capture');
+    const statusReasoning = document.getElementById('status-reasoning');
+    const statusLocalize = document.getElementById('status-localize');
+    const statusFixgen = document.getElementById('status-fixgen');
+    const statusSandbox = document.getElementById('status-sandbox');
+    const statusReflex = document.getElementById('status-reflex');
+    
+    // Agent卡片整体背景高亮辅助
+    const agentCards = {
+        capture: document.getElementById('agent-capture'),
+        reasoning: document.getElementById('agent-reasoning'),
+        localize: document.getElementById('agent-localize'),
+        fixgen: document.getElementById('agent-fixgen'),
+        sandbox: document.getElementById('agent-sandbox'),
+        reflex: document.getElementById('agent-reflex')
+    };
+
+    let isRunning = false;
+    let timeoutIds = [];
+
+    function clearTimeouts() {
+        for (let id of timeoutIds) clearTimeout(id);
+        timeoutIds = [];
+    }
+
+    function resetAgentStatus() {
+        statusCapture.innerText = '待机'; statusCapture.className = 'agent-status';
+        statusReasoning.innerText = '待机'; statusReasoning.className = 'agent-status';
+        statusLocalize.innerText = '待机'; statusLocalize.className = 'agent-status';
+        statusFixgen.innerText = '待机'; statusFixgen.className = 'agent-status';
+        statusSandbox.innerText = '待机'; statusSandbox.className = 'agent-status';
+        statusReflex.innerText = '待机'; statusReflex.className = 'agent-status';
+        for (let key in agentCards) {
+            agentCards[key].classList.remove('active');
+        }
+    }
+
+    function setAgentActive(agentId, statusText, statusType = 'working') {
+        const statusMap = {
+            capture: statusCapture, reasoning: statusReasoning, localize: statusLocalize,
+            fixgen: statusFixgen, sandbox: statusSandbox, reflex: statusReflex
+        };
+        const cardMap = {
+            capture: agentCards.capture, reasoning: agentCards.reasoning, localize: agentCards.localize,
+            fixgen: agentCards.fixgen, sandbox: agentCards.sandbox, reflex: agentCards.reflex
+        };
+        if (statusMap[agentId]) {
+            statusMap[agentId].innerText = statusText;
+            statusMap[agentId].className = `agent-status ${statusType}`;
+        }
+        if (cardMap[agentId]) {
+            cardMap[agentId].classList.add('active');
+        }
+    }
+
+    function setAgentDone(agentId) {
+        const statusMap = {
+            capture: statusCapture, reasoning: statusReasoning, localize: statusLocalize,
+            fixgen: statusFixgen, sandbox: statusSandbox, reflex: statusReflex
+        };
+        const cardMap = {
+            capture: agentCards.capture, reasoning: agentCards.reasoning, localize: agentCards.localize,
+            fixgen: agentCards.fixgen, sandbox: agentCards.sandbox, reflex: agentCards.reflex
+        };
+        if (statusMap[agentId]) {
+            statusMap[agentId].innerText = '完成';
+            statusMap[agentId].className = 'agent-status done';
+        }
+        if (cardMap[agentId]) cardMap[agentId].classList.remove('active');
+    }
+
+    function addStep(stepText) {
+        const stepDiv = document.createElement('div');
+        stepDiv.className = 'step-item';
+        const stepNumber = stepsContainer.children.length;
+        stepDiv.innerHTML = `<span class="step-num">${String(stepNumber).padStart(2, '0')}</span><span class="step-text">${stepText}</span>`;
+        stepsContainer.appendChild(stepDiv);
+        stepsContainer.scrollTop = stepsContainer.scrollHeight;
+    }
+
+    function clearSteps() {
+        stepsContainer.innerHTML = '';
+        // 添加初始提示
+        const initStep = document.createElement('div');
+        initStep.className = 'step-item';
+        initStep.innerHTML = `<span class="step-num">⚡</span><span class="step-text">推理链路实时生成中...</span>`;
+        stepsContainer.appendChild(initStep);
+    }
+
+    // 核心流程: 模拟异步多Agent协作（含反思重试闭环）
+    async function runAnalysis() {
+        if (isRunning) return;
+        isRunning = true;
+        startBtn.disabled = true;
+        clearTimeouts();
+        resetAgentStatus();
+        clearSteps();
+        finalResultDiv.innerHTML = `<i class="fas fa-spinner fa-pulse"></i> Agent 集群正在执行根因分析，预计消耗Token ≈ 2.3M（模拟）...`;
+
+        // 1. 异常捕获Agent
+        setAgentActive('capture', '工作中', 'working');
+        await delay(600);
+        addStep("📥 异常捕获Agent: 从Kafka摄取 topic order-service-errors，识别到大量500错误 (5分钟内 12,300次)");
+        addStep("🔔 聚类去噪: 忽略瞬时网络波动，锁定核心异常 signature: OrderService:queryTimeout");
+        setAgentDone('capture');
+
+        // 2. 长链推理Agent (第一阶段 12步)
+        setAgentActive('reasoning', '推理中 (12步因果)', 'working');
+        await delay(400);
+        for (let i = 0; i < firstPhaseSteps.length; i++) {
+            addStep(`🧠 ${firstPhaseSteps[i]}`);
+            await delay(380);
+        }
+        setAgentDone('reasoning');
+        
+        // 3. 代码定位Agent
+        setAgentActive('localize', '定位中', 'working');
+        await delay(550);
+        addStep("📍 代码定位Agent: 基于堆栈符号 OrderQueryService.findByOrderIdRaw，定位到仓库 order-service/src/main/java/com/xxx/OrderQueryService.java:147");
+        addStep("📌 关联调用链: OrderController → OrderService → OrderQueryMapper.xml (未使用索引)");
+        setAgentDone('localize');
+
+        // 4. 修复生成Agent (第一版)
+        setAgentActive('fixgen', '生成补丁', 'working');
+        await delay(600);
+        addStep("🛠️ 修复生成Agent: 根据根因建议添加单列索引 idx_order_id 并增加SQL LIMIT 1000");
+        addStep("📎 生成补丁文件: patch_v1_order_fix.diff");
+        setAgentDone('fixgen');
+        
+        // 5. 沙盒测试Agent (第一次 -> 模拟失败)
+        setAgentActive('sandbox', '首次验证', 'working');
+        await delay(700);
+        addStep("🧪 沙盒测试Agent: 模拟并发压力 2000 QPS，应用补丁后运行集成测试...");
+        await delay(900);
+        addStep("❌ 沙盒测试失败: 压测中仍有 5% 请求超时，未彻底解决 status 过滤性能问题。慢查询依然存在联合查询条件");
+        setAgentDone('sandbox');
+        
+        // 6. 触发反思-重试控制器
+        setAgentActive('reflex', '接收失败反馈', 'working');
+        await delay(500);
+        addStep("⚙️ 反思-重试控制器: 捕获沙盒失败报告，触发长链推理Agent重新分析假设并调整因果链");
+        setAgentDone('reflex');
+        
+        // 7. 长链推理Agent 反思增强 (二次推理)
+        setAgentActive('reasoning', '反思推理', 'working');
+        await delay(600);
+        addStep("🔄 长链推理Agent (反思模式): 重新评估失败原因，深入分析字段过滤条件 + 执行计划");
+        for (let i = 0; i < reflexSteps.length; i++) {
+            addStep(`🧠 [反思] ${reflexSteps[i]}`);
+            await delay(420);
+        }
+        setAgentDone('reasoning');
+        
+        // 8. 代码定位Agent 二次定位 (基于新假设)
+        setAgentActive('localize', '重新定位', 'working');
+        await delay(500);
+        addStep("🔎 代码定位Agent: 检查 order_items 表索引现状及 Mapper 中的动态 SQL，定位到联合查询缺失索引 order_id+status");
+        setAgentDone('localize');
+        
+        // 9. 修复生成Agent 最终版
+        setAgentActive('fixgen', '最终修复生成', 'working');
+        await delay(700);
+        addStep("📝 修复生成Agent: 生成最终补丁 (复合索引 + 分页优化 + 缓存预热) CREATE INDEX idx_order_status ON order_items(order_id, status);");
+        setAgentDone('fixgen');
+        
+        // 10. 沙盒测试Agent 最终验证成功
+        setAgentActive('sandbox', '最终验证', 'working');
+        await delay(800);
+        addStep("✅ 沙盒测试Agent: 应用最终修复后重新压测 4000 QPS，P99 延迟从 4200ms 降至 41ms，无超时错误，单元测试全通过");
+        setAgentDone('sandbox');
+        
+        // 11. 结果输出
+        finalResultDiv.innerHTML = `
+            <div style="display:flex; gap:12px; align-items:start;"><i class="fas fa-check-circle" style="color:#34D399; font-size:1.2rem;"></i>
+            <div><strong>🚀 根因与自动修复完成</strong><br>${finalRootCause}<br><br>${finalFixPR}<br><span style="font-size:0.7rem; color:#7AA9FF;">🔁 本次分析累计执行长链推理步骤: ${firstPhaseSteps.length + reflexSteps.length} 步，多Agent闭环协作，生产级每日Token消耗对标60亿。</span></div></div>
+        `;
+        
+        // 最后输出额外成功消息
+        addStep("🏆 根因分析结束: 已自动提交 PR #2287，置信度 97.3% ，MTTR降低87%，闭环验证完成。");
+        setAgentActive('reflex', '闭环完成', 'done');
+        await delay(300);
+        for (let key in agentCards) {
+            agentCards[key].classList.remove('active');
+        }
+        isRunning = false;
+        startBtn.disabled = false;
+    }
+
+    function delay(ms) {
+        return new Promise(resolve => {
+            const id = setTimeout(resolve, ms);
+            timeoutIds.push(id);
+        });
+    }
+
+    startBtn.addEventListener('click', () => {
+        if (isRunning) return;
+        runAnalysis().catch(err => {
+            console.error(err);
+            isRunning = false;
+            startBtn.disabled = false;
+            finalResultDiv.innerHTML = '<i class="fas fa-exclamation-triangle"></i> 模拟执行出错，请刷新重试。';
+        });
+    });
+
+    // 初始化一些优雅展示
+    clearSteps();
+</script>
+</body>
+</html>
